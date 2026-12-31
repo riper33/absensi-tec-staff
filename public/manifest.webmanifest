@@ -1,0 +1,19 @@
+{
+  "name": "Absensi Staf Tokyo Education Centre",
+  "short_name": "Absensi TEC",
+  "description": "Aplikasi absensi staf Tokyo Education Centre dengan validasi wajah, latar resepsionis, liveness, dan GPS geofence.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f3d7a",
+  "theme_color": "#0f3d7a",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/assets/tec-logo.jpg",
+      "sizes": "240x240",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

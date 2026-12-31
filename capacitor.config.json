@@ -1,0 +1,12 @@
+{
+  "appId": "id.co.tokyoeducationcentre.absensi",
+  "appName": "Absensi TEC",
+  "webDir": "public",
+  "server": {
+    "url": "https://absensi-tec-staff.vercel.app",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

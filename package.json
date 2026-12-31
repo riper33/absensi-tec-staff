@@ -1,0 +1,15 @@
+{
+  "name": "absensi-tec-staff",
+  "version": "1.0.0",
+  "description": "Sistem Absensi Staf Tokyo Education Centre dengan validasi jadwal server-side, liveness, pencocokan latar resepsionis, dan geofence GPS.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

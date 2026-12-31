@@ -1,0 +1,9 @@
+node_modules/
+data/
+.env
+.env.local
+.vercel/
+android/
+ios/
+.DS_Store
+*.log

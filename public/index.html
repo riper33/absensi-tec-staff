@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f3d7a" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/assets/tec-logo.jpg" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="/assets/tec-logo.jpg" />
+  <title>Absensi Staf | Tokyo Education Centre</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img class="brand-logo" src="/assets/tec-logo.jpg" alt="Logo Tokyo Education Centre" width="44" height="44" />
+        <div>
+          <h1 class="brand-title">Tokyo Education Centre</h1>
+          <p class="brand-sub">Sistem Absensi Staf Terverifikasi</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="server-clock" aria-live="polite">
+          <span class="clock-time" id="globalClock">--:--:-- WIB</span>
+          <span class="clock-meta" id="globalClockSource">Menyinkronkan waktu server...</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="themeToggleBtn" aria-label="Ganti tema terang atau gelap">Mode Gelap</button>
+        <button type="button" class="btn btn-ghost btn-sm hidden" id="logoutBtn">Keluar</button>
+      </div>
+    </div>
+    <div class="sim-banner hidden" id="simBanner" role="status">
+      Mode simulasi waktu server aktif untuk pengujian. Kembalikan ke waktu server/NTP asli di menu Admin setelah selesai.
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Toast / Inline Alert -->
+    <div class="alert hidden" id="globalAlert" role="alert"></div>
+
+    <!-- VIEW: LOGIN -->
+    <section id="viewLogin" class="view hidden">
+      <div class="login-grid">
+        <div class="card login-card">
+          <div class="card-head">
+            <h2 class="section-title">Masuk Akun Staf / Admin</h2>
+            <p class="muted">
+              Akses absensi hanya dibuka sesuai jadwal server WIB: Masuk 07:55-12:00 (target 08:00) dan Pulang 15:55-20:00 (target 16:00).
+            </p>
+          </div>
+          <form id="loginForm" class="stack-md" novalidate>
+            <div class="field">
+              <label for="loginNip">NIP / Username</label>
+              <input id="loginNip" name="nip" type="text" autocomplete="username" placeholder="Contoh: TEC-001 atau ADMIN" required />
+            </div>
+            <div class="field">
+              <label for="loginPassword">Kata Sandi</label>
+              <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn">Masuk ke Sistem</button>
+          </form>
+
+          <div class="demo-credentials">
+            <p class="demo-title">Akun pengujian lokal</p>
+            <div class="demo-row">
+              <button type="button" class="chip-btn" data-fill-nip="TEC-001" data-fill-pass="staf123">Staf: TEC-001 / staf123</button>
+              <button type="button" class="chip-btn" data-fill-nip="ADMIN" data-fill-pass="admin123">Admin: ADMIN / admin123</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="card schedule-summary-card">
+          <h3 class="card-subtitle">Status Jendela Absensi Saat Ini</h3>
+          <div id="loginWindowStatus" class="window-box">Memuat status waktu server...</div>
+          <dl class="meta-list">
+            <div>
+              <dt>Jadwal Absen Masuk</dt>
+              <dd id="loginScheduleIn">07:55 - 12:00 WIB (Target 08:00)</dd>
+            </div>
+            <div>
+              <dt>Jadwal Absen Pulang</dt>
+              <dd id="loginScheduleOut">15:55 - 20:00 WIB (Target 16:00)</dd>
+            </div>
+            <div>
+              <dt>Lokasi Geofence</dt>
+              <dd id="loginOfficeInfo">Memuat lokasi...</dd>
+            </div>
+            <div>
+              <dt>Validasi Keamanan</dt>
+              <dd>Kamera depan langsung, liveness, pencocokan latar resepsionis, GPS geofence</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW: STAFF SHELL -->
+    <section id="viewStaff" class="view hidden">
+      <div class="user-strip card">
+        <div>
+          <p class="user-name" id="staffName">-</p>
+          <p class="muted" id="staffMeta">-</p>
+        </div>
+        <div class="strip-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="staffRefreshBtn">Segarkan Status</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="staffHistoryBtn">Riwayat Saya</button>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW: LOCKED SCREEN -->
+      <div id="staffLockedPanel" class="card locked-card hidden">
+        <div class="locked-indicator" aria-hidden="true">TERKUNCI</div>
+        <h2 class="section-title">Fitur Absensi Sedang Terkunci</h2>
+        <p class="muted" id="lockedMessage">
+          Saat ini berada di luar jendela waktu absensi resmi Tokyo Education Centre (waktu server WIB).
+        </p>
+        <div class="countdown-box" aria-live="polite">
+          <span class="countdown-label" id="countdownLabel">Hitung mundur ke sesi berikutnya</span>
+          <strong class="countdown-value" id="countdownTimer">00:00:00</strong>
+        </div>
+        <div class="clock-compare">
+          <div>
+            <span>Waktu Server/NTP</span>
+            <strong id="lockedServerTime">-</strong>
+          </div>
+          <div>
+            <span>Jam Perangkat</span>
+            <strong id="lockedDeviceTime">-</strong>
+          </div>
+          <div>
+            <span>Selisih (Offset)</span>
+            <strong id="lockedClockOffset">-</strong>
+          </div>
+        </div>
+        <p class="note-box">
+          Seluruh tombol kirim absen dinonaktifkan oleh server di luar jam operasional. Hanya gunakan waktu resmi server/NTP.
+        </p>
+      </div>
+
+      <!-- SUB-VIEW: ONBOARDING WAJAH & LATAR -->
+      <div id="staffOnboardingPanel" class="card hidden">
+        <div class="card-head">
+          <span class="status-tag status-info">Langkah Wajib Pertama</span>
+          <h2 class="section-title">Registrasi Awal Wajah & Latar Resepsionis</h2>
+          <p class="muted">
+            Ambil wajah asli Anda menggunakan kamera depan di depan dinding panel biru vertikal area resepsionis Tokyo Education Centre (bingkai logo putih, pigura kenegaraan, dan poster). Sistem hanya menyimpan embedding wajah terenkripsi AES-256-GCM dan mengikat perangkat ini.
+          </p>
+        </div>
+
+        <div class="camera-layout">
+          <div class="camera-stage" id="onboardStage">
+            <video id="onboardVideo" autoplay playsinline muted width="640" height="480"></video>
+            <div class="camera-overlay" aria-hidden="true">
+              <div class="bg-frame-guide"><span>Area bingkai logo putih & panel biru</span></div>
+              <div class="face-oval"></div>
+            </div>
+            <div class="camera-blocked hidden" id="onboardCamError"></div>
+          </div>
+
+          <div class="camera-sidebar">
+            <figure class="ref-thumb-box">
+              <img src="/assets/reception-reference.jpg" alt="Referensi dinding panel biru area resepsionis Tokyo Education Centre" width="320" height="230" />
+              <figcaption>Contoh latar wajib: panel biru vertikal, bingkai putih logo TEC, dan poster sisi kiri/kanan.</figcaption>
+            </figure>
+
+            <div class="check-card">
+              <h3>Pemeriksaan Pra-Registrasi</h3>
+              <ul class="check-list">
+                <li>
+                  <span>Kamera depan aktif</span>
+                  <strong id="onboardCamStatus">Belum dibuka</strong>
+                </li>
+                <li>
+                  <span>Kualitas latar resepsionis</span>
+                  <strong id="onboardBgScore">Menunggu kamera</strong>
+                </li>
+                <li>
+                  <span>Dominasi panel biru</span>
+                  <strong id="onboardBlueRatio">-</strong>
+                </li>
+                <li>
+                  <span>Upload galeri / file</span>
+                  <strong class="text-ok">Diblokir</strong>
+                </li>
+              </ul>
+            </div>
+
+            <div class="field">
+              <label for="onboardDeviceLabel">Nama Perangkat Ini</label>
+              <input id="onboardDeviceLabel" type="text" placeholder="Contoh: HP Kerja Siti (Android)" />
+            </div>
+
+            <div class="stack-sm">
+              <button type="button" class="btn btn-secondary btn-block" id="onboardStartCamBtn">Buka Kamera Depan</button>
+              <button type="button" class="btn btn-primary btn-block" id="onboardCaptureBtn" disabled>Simpan Registrasi Wajah</button>
+            </div>
+            <p class="helper-text">
+              Upload gambar, drag-and-drop, dan kamera belakang diblokir otomatis oleh aplikasi ini.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW: CHECK-IN / CHECK-OUT LIVE -->
+      <div id="staffAttendancePanel" class="card hidden">
+        <div class="session-header">
+          <div>
+            <span class="status-tag status-valid" id="activeSessionBadge">Sesi Aktif</span>
+            <h2 class="section-title" id="activeSessionTitle">Absen Masuk</h2>
+            <p class="muted" id="activeSessionMeta">-</p>
+          </div>
+          <div class="session-timer">
+            <span>Batas akhir sesi</span>
+            <strong id="sessionRemainingTimer">--:--:--</strong>
+          </div>
+        </div>
+
+        <div class="camera-layout">
+          <div class="camera-stage" id="attStage">
+            <video id="attVideo" autoplay playsinline muted width="640" height="480"></video>
+            <div class="camera-overlay" aria-hidden="true">
+              <div class="bg-frame-guide"><span>Latar resepsionis TEC</span></div>
+              <div class="face-oval"></div>
+            </div>
+            <div class="camera-blocked hidden" id="attCamError"></div>
+          </div>
+
+          <div class="camera-sidebar">
+            <div class="challenge-box">
+              <span class="challenge-kicker">Tantangan Liveness Server</span>
+              <strong id="challengeText">Klik "Mulai Verifikasi Kamera" untuk menerima tantangan acak.</strong>
+              <div class="progress-track" aria-hidden="true">
+                <div class="progress-fill" id="livenessProgressFill"></div>
+              </div>
+              <span class="helper-text" id="challengeSub">Liveness belum dimulai</span>
+            </div>
+
+            <div class="check-card">
+              <h3>Validasi Langsung</h3>
+              <ul class="check-list">
+                <li>
+                  <span>Kamera depan (facingMode: user)</span>
+                  <strong id="attCamStatus">Belum dibuka</strong>
+                </li>
+                <li>
+                  <span>Skor latar resepsionis</span>
+                  <strong id="attBgLiveScore">-</strong>
+                </li>
+                <li>
+                  <span>Analisis layar / moiré</span>
+                  <strong id="attMoireStatus">-</strong>
+                </li>
+                <li>
+                  <span>Koordinat GPS & geofence</span>
+                  <strong id="attGpsStatus">Belum diambil</strong>
+                </li>
+              </ul>
+            </div>
+
+            <div class="stack-sm">
+              <button type="button" class="btn btn-secondary btn-block" id="attStartBtn">Mulai Verifikasi Kamera</button>
+              <button type="button" class="btn btn-secondary btn-block" id="attGpsBtn">Ambil Lokasi GPS</button>
+              <button type="button" class="btn btn-primary btn-block" id="attSubmitBtn" disabled>Kirim Absensi Sekarang</button>
+            </div>
+            <p class="helper-text" id="gpsFallbackHint"></p>
+          </div>
+        </div>
+
+        <div id="attResultCard" class="result-card hidden" role="status"></div>
+      </div>
+
+      <!-- SUB-VIEW: RIWAYAT STAF -->
+      <div id="staffHistoryPanel" class="card hidden">
+        <div class="card-head-row">
+          <h2 class="section-title">Riwayat Absensi Saya</h2>
+          <button type="button" class="btn btn-ghost btn-sm" id="closeStaffHistoryBtn">Tutup Riwayat</button>
+        </div>
+        <div id="staffHistoryContent" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- VIEW: ADMIN DASHBOARD -->
+    <section id="viewAdmin" class="view hidden">
+      <div class="admin-header card">
+        <div>
+          <h2 class="section-title">Dashboard Admin Tokyo Education Centre</h2>
+          <p class="muted" id="adminHeaderMeta">Memuat ringkasan server...</p>
+        </div>
+        <div class="admin-nav" role="tablist" aria-label="Menu Admin">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-admin-tab="logs">Log Absensi</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="staff">Kelola Staf</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="settings">Geofence, Jadwal & Template</button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="kpi-grid" id="adminKpiGrid">
+        <div class="kpi-card">
+          <span>Staf Aktif</span>
+          <strong id="kpiActiveStaff">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Wajah Terdaftar</span>
+          <strong id="kpiEnrolledFaces">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Valid Hari Ini</span>
+          <strong id="kpiTodayValid">0</strong>
+        </div>
+        <div class="kpi-card kpi-warn">
+          <span>Total Flagged (Review)</span>
+          <strong id="kpiAllFlagged">0</strong>
+        </div>
+      </div>
+
+      <!-- TAB: LOG ABSENSI -->
+      <div id="adminTabLogs" class="admin-tab-panel card">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <label class="sr-only" for="logSearch">Cari nama atau NIP</label>
+            <input id="logSearch" type="search" placeholder="Cari nama atau NIP..." />
+            <label class="sr-only" for="logStatusFilter">Filter status</label>
+            <select id="logStatusFilter">
+              <option value="ALL">Semua Status</option>
+              <option value="FLAGGED">FLAGGED (Potensi Manipulasi)</option>
+              <option value="VALID">VALID</option>
+              <option value="REJECTED">REJECTED</option>
+            </select>
+            <label class="sr-only" for="logTypeFilter">Filter tipe</label>
+            <select id="logTypeFilter">
+              <option value="ALL">Masuk & Pulang</option>
+              <option value="MASUK">Masuk</option>
+              <option value="PULANG">Pulang</option>
+            </select>
+          </div>
+          <div class="toolbar-group">
+            <button type="button" class="btn btn-secondary btn-sm" id="logRefreshBtn">Muat Ulang</button>
+            <button type="button" class="btn btn-primary btn-sm" id="exportCsvBtn">Ekspor CSV</button>
+          </div>
+        </div>
+        <div id="adminLogsTable" class="table-wrap"></div>
+      </div>
+
+      <!-- TAB: KELOLA STAF -->
+      <div id="adminTabStaff" class="admin-tab-panel card hidden">
+        <div class="split-layout">
+          <div>
+            <h3 class="card-subtitle">Daftar Staf</h3>
+            <div id="adminStaffTable" class="table-wrap"></div>
+          </div>
+          <form id="addStaffForm" class="sub-card stack-sm" novalidate>
+            <h3 class="card-subtitle">Tambah Staf Baru</h3>
+            <div class="field">
+              <label for="newStaffNip">NIP</label>
+              <input id="newStaffNip" type="text" placeholder="TEC-003" required />
+            </div>
+            <div class="field">
+              <label for="newStaffName">Nama Lengkap</label>
+              <input id="newStaffName" type="text" placeholder="Nama staf" required />
+            </div>
+            <div class="field">
+              <label for="newStaffPosition">Jabatan</label>
+              <input id="newStaffPosition" type="text" placeholder="Contoh: Pengajar / Admin" required />
+            </div>
+            <div class="field">
+              <label for="newStaffPassword">Kata Sandi Awal</label>
+              <input id="newStaffPassword" type="password" placeholder="Minimal 6 karakter" value="staf123" required />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Tambah Akun Staf</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- TAB: PENGATURAN GEOFENCE, JADWAL, TEMPLATE & SIMULASI -->
+      <div id="adminTabSettings" class="admin-tab-panel hidden stack-md">
+        <div class="settings-grid">
+          <form id="geofenceForm" class="card stack-sm" novalidate>
+            <h3 class="card-subtitle">Pengaturan Geofence Kantor</h3>
+            <div class="field">
+              <label for="geoOfficeName">Nama Lokasi</label>
+              <input id="geoOfficeName" type="text" required />
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label for="geoLat">Latitude</label>
+                <input id="geoLat" type="number" step="any" required />
+              </div>
+              <div class="field">
+                <label for="geoLng">Longitude</label>
+                <input id="geoLng" type="number" step="any" required />
+              </div>
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label for="geoRadius">Radius Geofence (meter)</label>
+                <input id="geoRadius" type="number" min="10" max="2000" required />
+              </div>
+              <div class="field">
+                <label for="geoMaxAcc">Batas Akurasi GPS (meter)</label>
+                <input id="geoMaxAcc" type="number" min="5" max="500" required />
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input id="geoStrictMock" type="checkbox" />
+              <span>Aktifkan deteksi anomali mock location / zona waktu / proxy VPN</span>
+            </label>
+            <div class="row-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="useMyLocationBtn">Gunakan Lokasi Saat Ini</button>
+              <button type="submit" class="btn btn-primary btn-sm">Simpan Geofence</button>
+            </div>
+          </form>
+
+          <form id="scheduleForm" class="card stack-sm" novalidate>
+            <h3 class="card-subtitle">Pengaturan Jadwal Server (WIB)</h3>
+            <fieldset class="fieldset">
+              <legend>Absen Masuk</legend>
+              <div class="three-col">
+                <div class="field">
+                  <label for="ciOpen">Buka</label>
+                  <input id="ciOpen" type="time" required />
+                </div>
+                <div class="field">
+                  <label for="ciTarget">Target</label>
+                  <input id="ciTarget" type="time" required />
+                </div>
+                <div class="field">
+                  <label for="ciClose">Tutup</label>
+                  <input id="ciClose" type="time" required />
+                </div>
+              </div>
+            </fieldset>
+            <fieldset class="fieldset">
+              <legend>Absen Pulang</legend>
+              <div class="three-col">
+                <div class="field">
+                  <label for="coOpen">Buka</label>
+                  <input id="coOpen" type="time" required />
+                </div>
+                <div class="field">
+                  <label for="coTarget">Target</label>
+                  <input id="coTarget" type="time" required />
+                </div>
+                <div class="field">
+                  <label for="coClose">Tutup</label>
+                  <input id="coClose" type="time" required />
+                </div>
+              </div>
+            </fieldset>
+            <button type="submit" class="btn btn-primary btn-sm">Simpan Jadwal</button>
+          </form>
+        </div>
+
+        <div class="settings-grid">
+          <div class="card stack-sm">
+            <h3 class="card-subtitle">Template Latar Referensi Resepsionis</h3>
+            <figure class="ref-thumb-box">
+              <img src="/assets/reception-reference.jpg" alt="Template foto referensi area resepsionis Tokyo Education Centre" width="320" height="230" />
+              <figcaption>Referensi aktif terkalibrasi dari foto resmi area resepsionis TEC.</figcaption>
+            </figure>
+            <p class="muted" id="templateStatusText">Memuat status template...</p>
+            <div class="field">
+              <label for="templateImageInput">Unggah Foto Referensi Asli Resepsionis (Admin saja)</label>
+              <input id="templateImageInput" type="file" accept="image/jpeg,image/png,image/webp" />
+            </div>
+            <p class="helper-text">
+              Server akan menyimpan profil warna panel biru vertikal, aksen bingkai putih logo tengah, dan distribusi poster kiri/kanan. Foto mentah tidak disimpan publik.
+            </p>
+            <button type="button" class="btn btn-secondary btn-sm" id="saveTemplateBtn" disabled>Ekstrak & Simpan Template</button>
+          </div>
+
+          <div class="card stack-sm">
+            <h3 class="card-subtitle">Simulasi Waktu Server (Khusus Pengujian)</h3>
+            <p class="muted">
+              Gunakan fitur ini untuk menguji layar terkunci dan jendela absensi tanpa mengubah jam komputer. Default selalu menggunakan waktu server/NTP asli.
+            </p>
+            <div class="sim-buttons">
+              <button type="button" class="btn btn-secondary btn-sm" data-sim-time="07:56">Uji 07:56 WIB (Masuk Buka)</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-sim-time="13:00">Uji 13:00 WIB (Terkunci)</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-sim-time="15:57">Uji 15:57 WIB (Pulang Buka)</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="resetSimTimeBtn">Kembalikan ke Waktu NTP Asli</button>
+            </div>
+            <p class="helper-text" id="simCurrentStatus">Status: Menggunakan waktu server/NTP asli.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: REVIEW BUKTI VISUAL ADMIN -->
+  <div id="reviewModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+    <div class="modal-backdrop" id="reviewModalBackdrop"></div>
+    <div class="modal-dialog card">
+      <div class="card-head-row">
+        <h2 class="section-title" id="reviewModalTitle">Detail & Bukti Visual Absensi</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="closeReviewModalBtn" aria-label="Tutup modal">Tutup</button>
+      </div>
+      <div id="reviewModalBody" class="stack-md"></div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <p>Tokyo Education Centre &middot; Validasi waktu server WIB (Asia/Jakarta) &middot; Embedding wajah & snapshot terenkripsi AES-256-GCM</p>
+  </footer>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
